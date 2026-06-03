@@ -1,0 +1,4 @@
+node_modules/
+scores.json
+stats.json
+*.log

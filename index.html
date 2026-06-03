@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no, maximum-scale=1">
+<meta name="theme-color" content="#05060f">
+<title>ToddlerSmash · juego para peques</title>
+<style>
+  :root{ --bg1:#05060f; --bg2:#1a1146; --accent:#3fd9ff; }
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{width:100%;height:100%;overflow:hidden;background:var(--bg1);
+    touch-action:none;overscroll-behavior:none;user-select:none;-webkit-user-select:none;
+    cursor:none;font-family:'Trebuchet MS','Segoe UI',sans-serif;color:#fff;}
+  canvas#bg{position:fixed;inset:0;z-index:0;display:block;}
+  #stage{position:fixed;inset:0;z-index:2;overflow:hidden;}
+
+  #hud{position:fixed;top:0;left:0;right:0;z-index:4;padding:14px 18px;
+    display:flex;justify-content:space-between;align-items:flex-start;
+    pointer-events:none;text-shadow:0 2px 12px rgba(0,0,0,.6);}
+  #score{font-size:clamp(26px,7vw,52px);font-weight:900;letter-spacing:-1px;}
+  #score small{display:block;font-size:13px;font-weight:700;opacity:.6;letter-spacing:2px;}
+  #lvlBox{text-align:right;}
+  #lvlNum{font-size:clamp(20px,5vw,34px);font-weight:900;color:var(--accent);}
+  #bar{width:clamp(120px,32vw,260px);height:12px;border-radius:8px;background:rgba(255,255,255,.15);
+    overflow:hidden;margin-top:6px;margin-left:auto;}
+  #barFill{height:100%;width:0;background:var(--accent);border-radius:8px;
+    transition:width .15s ease;box-shadow:0 0 16px var(--accent);}
+  #best{font-size:12px;opacity:.6;margin-top:6px;}
+
+  .pop{position:absolute;transform:translate(-50%,-50%) scale(0);
+    animation:pop 1.1s cubic-bezier(.17,.89,.32,1.28) forwards;pointer-events:none;
+    will-change:transform,opacity;font-weight:900;text-shadow:0 6px 22px rgba(0,0,0,.3);}
+  @keyframes pop{0%{transform:translate(-50%,-50%) scale(0) rotate(var(--r0));opacity:0;}
+    18%{opacity:1;}55%{transform:translate(-50%,-50%) scale(1.15) rotate(var(--r1));opacity:1;}
+    100%{transform:translate(-50%,calc(-50% - 70px)) scale(.6) rotate(var(--r1));opacity:0;}}
+  .ripple{position:absolute;border-radius:50%;border:6px solid var(--accent);
+    transform:translate(-50%,-50%) scale(0);animation:ripple .8s ease-out forwards;pointer-events:none;}
+  @keyframes ripple{0%{transform:translate(-50%,-50%) scale(.2);opacity:.9;}
+    100%{transform:translate(-50%,-50%) scale(3.2);opacity:0;}}
+
+  #levelup{position:fixed;inset:0;z-index:6;display:flex;align-items:center;justify-content:center;
+    pointer-events:none;opacity:0;}
+  #levelup.show{animation:luFlash 1.6s ease forwards;}
+  #levelup .txt{font-size:clamp(40px,12vw,110px);font-weight:900;text-shadow:0 8px 40px var(--accent);transform:scale(0);}
+  #levelup.show .txt{animation:luPop 1.6s cubic-bezier(.17,.89,.32,1.28) forwards;}
+  @keyframes luFlash{0%{opacity:0;}15%{opacity:1;}80%{opacity:1;}100%{opacity:0;}}
+  @keyframes luPop{0%{transform:scale(0) rotate(-12deg);}40%{transform:scale(1.2) rotate(6deg);}
+    60%{transform:scale(1) rotate(0);}100%{transform:scale(1);}}
+  .confetti{position:fixed;z-index:6;width:12px;height:12px;border-radius:3px;pointer-events:none;will-change:transform,opacity;}
+
+  /* Banner viral (tipo imagen 2) */
+  #viral{display:flex;flex-direction:column;align-items:center;gap:10px;width:100%;max-width:760px;
+    text-align:center;}
+  #viral .head{font-size:clamp(13px,3vw,18px);opacity:.92;line-height:1.35;}
+  #viral .pills{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;}
+  .pill{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);
+    border-radius:999px;padding:8px 14px;font-size:clamp(12px,3vw,15px);font-weight:800;
+    display:flex;align-items:center;gap:7px;backdrop-filter:blur(4px);}
+  .dot{width:10px;height:10px;border-radius:50%;background:#39d353;box-shadow:0 0 10px #39d353;animation:pulse 1.6s infinite;}
+  @keyframes pulse{0%,100%{opacity:1;}50%{opacity:.4;}}
+
+  /* Recuadro translúcido para enfocar mensajes */
+  .glass{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);
+    border-radius:18px;padding:16px 22px;backdrop-filter:blur(8px);
+    box-shadow:0 8px 30px rgba(0,0,0,.25);max-width:620px;}
+  .glass-sm{padding:12px 18px;}
+
+  #hint{position:fixed;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;
+    justify-content:center;gap:14px;text-align:center;transition:opacity .5s;
+    padding:24px 16px;overflow-y:auto;}
+  #brandTitle{font-size:clamp(40px,11vw,90px);font-weight:900;letter-spacing:-2px;line-height:1;
+    background:linear-gradient(90deg,#3fd9ff,#c77dff,#ff5d8f);-webkit-background-clip:text;
+    background-clip:text;color:transparent;text-shadow:0 8px 40px rgba(63,217,255,.25);}
+  #brandSub{font-size:clamp(14px,3.4vw,21px);opacity:.95;line-height:1.4;font-weight:600;margin:0;}
+  #viralFoot{font-size:clamp(12px,3vw,16px);opacity:.7;max-width:520px;margin-top:4px;}
+  #hint .big{font-size:clamp(50px,14vw,120px);animation:bob 1.6s ease-in-out infinite;}
+  #hint h1{font-size:clamp(34px,9vw,80px);letter-spacing:-1px;}
+  #hint p{font-size:clamp(14px,3.2vw,20px);opacity:.92;margin:0;}
+  @keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-16px)}}
+
+  #parentHot{position:fixed;top:0;left:0;width:90px;height:90px;z-index:20;}
+  #langBtn{position:fixed;bottom:14px;left:16px;z-index:7;background:rgba(255,255,255,.12);
+    border:1px solid rgba(255,255,255,.2);color:#fff;border-radius:10px;padding:6px 12px;
+    font-size:13px;font-weight:700;cursor:pointer;pointer-events:auto;}
+
+  #panel{position:fixed;inset:0;z-index:50;display:none;align-items:center;justify-content:center;
+    background:rgba(4,8,20,.85);backdrop-filter:blur(6px);cursor:auto;overflow:auto;padding:20px;}
+  #panel.show{display:flex;}
+  .card{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);
+    border-radius:22px;padding:26px 24px;width:min(440px,92vw);text-align:center;
+    color:#fff;box-shadow:0 30px 80px rgba(0,0,0,.5);backdrop-filter:blur(14px);
+    font-family:'Segoe UI',sans-serif;}
+  .card h2{font-size:22px;margin-bottom:14px;}
+  .label{font-size:11px;text-transform:uppercase;letter-spacing:1px;color:rgba(255,255,255,.6);margin:14px 0 8px;}
+  .row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;}
+  .btn{width:100%;padding:13px;border:none;border-radius:14px;font-size:15px;font-weight:700;cursor:pointer;margin-top:8px;}
+  .btn-exit{background:#ff4d4f;color:#fff;}.btn-close{background:rgba(255,255,255,.15);color:#fff;}
+  .btn-share{background:#2f7bff;color:#fff;}.btn-comp{background:#7c3aed;color:#fff;}.btn-stats{background:#0ea5a4;color:#fff;}
+  .pin{display:flex;gap:8px;justify-content:center;}
+  .pin input{width:46px;height:54px;font-size:24px;text-align:center;border:2px solid rgba(255,255,255,.3);
+    border-radius:12px;font-weight:700;color:#fff;background:rgba(255,255,255,.08);}
+  .pin input:focus{outline:none;border-color:#3fd9ff;}
+  .err{color:#ff8a8a;font-size:13px;height:16px;margin-top:6px;}
+  .toggle{display:flex;align-items:center;justify-content:center;gap:10px;font-size:14px;color:#fff;}
+  select.langSel{padding:10px;border-radius:10px;border:2px solid rgba(255,255,255,.3);font-size:15px;
+    color:#fff;width:100%;background:rgba(255,255,255,.08);}
+  select.langSel option{color:#13243d;}
+
+  /* Compartir: rejilla de redes */
+  .sgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:6px;}
+  .sbtn{padding:12px 6px;border-radius:12px;border:none;color:#fff;font-weight:700;font-size:12px;cursor:pointer;
+    display:flex;flex-direction:column;align-items:center;gap:6px;}
+  .sbtn svg{width:24px;height:24px;}
+  .s-wa{background:#25D366;}.s-tg{background:#229ED9;}.s-x{background:#111;}
+  .s-fb{background:#1877F2;}.s-cp{background:#6b7280;}.s-native{background:#2f7bff;}
+  .s-ig{background:#E1306C;}
+
+  /* Cadencia / combo estilo Blitz */
+  #combo{position:fixed;left:50%;top:38%;transform:translate(-50%,-50%);z-index:6;
+    pointer-events:none;text-align:center;opacity:0;}
+  #combo.show{animation:comboPop 1s cubic-bezier(.17,.89,.32,1.28);}
+  #combo .word{font-size:clamp(34px,9vw,72px);font-weight:900;
+    text-shadow:0 4px 30px currentColor,0 2px 8px rgba(0,0,0,.5);letter-spacing:-1px;}
+  #combo .mult{font-size:clamp(16px,4vw,26px);font-weight:800;opacity:.9;margin-top:2px;}
+  @keyframes comboPop{0%{opacity:0;transform:translate(-50%,-30%) scale(.4) rotate(-8deg);}
+    25%{opacity:1;transform:translate(-50%,-50%) scale(1.15) rotate(3deg);}
+    45%{transform:translate(-50%,-50%) scale(1) rotate(0);}
+    100%{opacity:0;transform:translate(-50%,-60%) scale(.9);}}
+  #comboMeter{position:fixed;left:50%;bottom:54px;transform:translateX(-50%);z-index:6;
+    width:min(300px,70vw);height:10px;background:rgba(255,255,255,.12);border-radius:8px;
+    overflow:hidden;opacity:0;transition:opacity .3s;pointer-events:none;}
+  #comboMeter.on{opacity:1;}
+  #comboMeterFill{height:100%;width:0;border-radius:8px;transition:width .1s linear;}
+
+  #compView,#statsView{position:fixed;inset:0;z-index:60;display:none;align-items:center;justify-content:center;
+    background:rgba(4,8,20,.92);backdrop-filter:blur(8px);cursor:auto;padding:20px;}
+  #compView.show,#statsView.show{display:flex;}
+  .lb{background:#fff;border-radius:22px;padding:24px;width:min(480px,94vw);color:#13243d;
+    font-family:'Segoe UI',sans-serif;max-height:90vh;overflow:auto;}
+  .lb h2{text-align:center;margin-bottom:6px;}.lb .sub{text-align:center;font-size:13px;color:#5a6b82;margin-bottom:14px;}
+  .lb table{width:100%;border-collapse:collapse;font-size:15px;}
+  .lb th,.lb td{padding:9px 8px;text-align:left;border-bottom:1px solid #eef2f8;}
+  .lb td.s{text-align:right;font-weight:800;}.lb .rank{width:34px;color:#8a97ab;font-weight:800;}
+  .nameInput{width:100%;padding:12px;border:2px solid #d4dcea;border-radius:12px;font-size:16px;margin-top:8px;}
+  .muted{font-size:12px;color:#8a97ab;text-align:center;margin-top:10px;}
+  .barRow{display:flex;align-items:center;gap:8px;margin:6px 0;font-size:14px;}
+  .barRow .flag{font-size:20px;width:28px;}.barRow .nm{width:120px;}
+  .barRow .track{flex:1;height:14px;background:#eef2f8;border-radius:8px;overflow:hidden;}
+  .barRow .fill{height:100%;background:#0ea5a4;border-radius:8px;}
+  .lb .btn-close{background:#eef2f8;color:#13243d;}
+  .barRow .val{width:80px;text-align:right;font-weight:800;font-size:13px;}
+</style>
+</head>
+<body>
+<canvas id="bg"></canvas>
+<div id="stage"></div>
+
+<div id="hud">
+  <div id="score">0<small data-i="points">PUNTOS</small></div>
+  <div id="lvlBox">
+    <div id="lvlNum">Nivel 1</div>
+    <div id="bar"><div id="barFill"></div></div>
+    <div id="best">Récord: 0</div>
+  </div>
+</div>
+
+<div id="levelup"><div class="txt">¡NIVEL 2! 🎉</div></div>
+<div id="combo"><div class="word"></div><div class="mult"></div></div>
+<div id="comboMeter"><div id="comboMeterFill"></div></div>
+
+<div id="hint">
+  <div id="viral">
+    <div class="head" data-i="viralHead"></div>
+    <div class="pills">
+      <div class="pill"><span class="dot"></span><span id="kidsNow">—</span></div>
+      <div class="pill">🔥 <span id="tapsToday">—</span></div>
+    </div>
+  </div>
+  <div id="brandTitle">ToddlerSmash</div>
+  <div class="glass" id="brandSubBox"><div id="brandSub" data-i="brandSub"></div></div>
+  <div class="big">🚀⌨️🖐️</div>
+  <h1 data-i="play">¡A jugar!</h1>
+  <div class="glass glass-sm"><p data-i="hintP"></p></div>
+  <div id="viralFoot" data-i="viralFoot"></div>
+</div>
+
+<button id="langBtn">🌐 Idioma</button>
+<div id="parentHot"></div>
+
+<div id="panel">
+  <div class="card">
+    <h2 data-i="parentPanel">Panel de padres 🛡️</h2>
+    <div class="label" data-i="lang">Idioma</div>
+    <select class="langSel" id="langSel"></select>
+    <div class="label" data-i="theme">Tema de fondo</div>
+    <div class="row" id="themeRow"></div>
+    <div class="label" data-i="sound">Sonido</div>
+    <div class="toggle"><input type="checkbox" id="soundChk" checked> <span data-i="soundOn">Activar sonidos</span></div>
+    <button class="btn btn-comp" id="compBtn" data-i="recordsBtn">🏆 Récords / Competencia</button>
+    <button class="btn btn-stats" id="statsBtn" data-i="statsBtn">🌍 Estadísticas mundiales</button>
+    <button class="btn btn-share" id="shareBtn" data-i="shareBtn">📤 Compartir el juego</button>
+    <div class="label" data-i="exitPin">PIN para salir</div>
+    <div class="pin">
+      <input type="tel" maxlength="1" inputmode="numeric" id="p0">
+      <input type="tel" maxlength="1" inputmode="numeric" id="p1">
+      <input type="tel" maxlength="1" inputmode="numeric" id="p2">
+      <input type="tel" maxlength="1" inputmode="numeric" id="p3">
+    </div>
+    <div class="err" id="err"></div>
+    <button class="btn btn-exit" id="exitBtn" data-i="exit">Salir del juego</button>
+    <button class="btn btn-close" id="closeBtn" data-i="keepPlaying">Seguir jugando</button>
+  </div>
+</div>
+
+<!-- Compartir -->
+<div id="shareView" style="position:fixed;inset:0;z-index:65;display:none;align-items:center;justify-content:center;background:rgba(4,8,20,.92);backdrop-filter:blur(8px);cursor:auto;padding:20px;">
+  <div class="lb">
+    <h2 data-i="shareTitle">📤 Comparte y hazlo viral</h2>
+    <div class="sub" data-i="shareSub"></div>
+    <div class="sgrid">
+      <button class="sbtn s-wa" data-net="wa"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M.057 24l1.687-6.163a11.867 11.867 0 01-1.587-5.946C.16 5.335 5.495 0 12.05 0a11.817 11.817 0 018.413 3.488 11.824 11.824 0 013.48 8.414c-.003 6.557-5.338 11.892-11.893 11.892a11.9 11.9 0 01-5.688-1.448L.057 24zm6.597-3.807c1.676.995 3.276 1.591 5.392 1.592 5.448 0 9.886-4.434 9.889-9.885.002-5.462-4.415-9.89-9.881-9.892-5.452 0-9.887 4.434-9.889 9.884a9.86 9.86 0 001.51 5.26l-.999 3.648 3.748-.985zm11.387-5.464c-.074-.124-.272-.198-.57-.347-.297-.149-1.758-.868-2.031-.967-.272-.099-.47-.149-.669.149-.198.297-.768.967-.941 1.165-.173.198-.347.223-.644.074-.297-.149-1.255-.462-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.297-.347.446-.521.151-.172.2-.296.3-.495.099-.198.05-.372-.025-.521-.075-.148-.669-1.611-.916-2.206-.242-.579-.487-.501-.669-.51l-.57-.01c-.198 0-.52.074-.792.372s-1.04 1.016-1.04 2.479 1.065 2.876 1.213 3.074c.149.198 2.096 3.2 5.077 4.487.709.306 1.263.489 1.694.626.712.226 1.36.194 1.872.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413z"/></svg>WhatsApp</button>
+      <button class="sbtn s-ig" data-net="ig"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zM12 0C8.741 0 8.333.014 7.053.072 2.695.272.273 2.69.073 7.052.014 8.333 0 8.741 0 12c0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98C8.333 23.986 8.741 24 12 24c3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98C15.668.014 15.259 0 12 0zm0 5.838a6.162 6.162 0 100 12.324 6.162 6.162 0 000-12.324zM12 16a4 4 0 110-8 4 4 0 010 8zm6.406-11.845a1.44 1.44 0 100 2.881 1.44 1.44 0 000-2.881z"/></svg>Instagram</button>
+      <button class="sbtn s-tg" data-net="tg"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M11.944 0A12 12 0 000 12a12 12 0 0012 12 12 12 0 0012-12A12 12 0 0012 0a12 12 0 00-.056 0zm4.962 7.224c.1-.002.321.023.465.14a.506.506 0 01.171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z"/></svg>Telegram</button>
+      <button class="sbtn s-x" data-net="x"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>X</button>
+      <button class="sbtn s-fb" data-net="fb"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/></svg>Facebook</button>
+      <button class="sbtn s-cp" data-net="cp"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M3.9 12c0-1.71 1.39-3.1 3.1-3.1h4V7H7c-2.76 0-5 2.24-5 5s2.24 5 5 5h4v-1.9H7c-1.71 0-3.1-1.39-3.1-3.1zM8 13h8v-2H8v2zm9-6h-4v1.9h4c1.71 0 3.1 1.39 3.1 3.1s-1.39 3.1-3.1 3.1h-4V17h4c2.76 0 5-2.24 5-5s-2.24-5-5-5z"/></svg><span data-i="copyLink">Copiar enlace</span></button>
+      <button class="sbtn s-native" data-net="native"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81 1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9c-1.66 0-3 1.34-3 3s1.34 3 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.16c-.05.21-.08.43-.08.65 0 1.61 1.31 2.92 2.92 2.92s2.92-1.31 2.92-2.92-1.31-2.92-2.92-2.92z"/></svg><span data-i="more">Más…</span></button>
+    </div>
+    <div class="muted" id="shareMsg"></div>
+    <button class="btn btn-close" id="shareClose" data-i="back">Volver</button>
+  </div>
+</div>
+
+<!-- Récords -->
+<div id="compView">
+  <div class="lb">
+    <h2 data-i="recordsTitle">🏆 Récords globales</h2>
+    <div class="sub" data-i="recordsSub">Los mejores aporreadores del mundo</div>
+    <div id="lbBody">…</div>
+    <div class="label" style="text-align:center" data-i="wantHere">¿Quieres aparecer aquí?</div>
+    <input class="nameInput" id="playerName" placeholder="Tu nombre" maxlength="12">
+    <button class="btn btn-comp" id="submitScore"><span data-i="sendScore">Enviar mi puntaje</span> (<span id="curScore">0</span>)</button>
+    <div class="muted" id="submitMsg"></div>
+    <button class="btn btn-close" id="compClose" data-i="back">Volver</button>
+  </div>
+</div>
+
+<!-- Estadísticas mundiales -->
+<div id="statsView">
+  <div class="lb">
+    <h2 data-i="statsTitle">🌍 Smash en el mundo</h2>
+    <div class="sub" id="statsSub">…</div>
+    <div id="statsBody">…</div>
+    <button class="btn btn-share" id="statsShare" data-i="shareFromStats">📤 Compartir esta página</button>
+    <button class="btn btn-close" id="statsClose" data-i="back">Volver</button>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  const PIN="1234"; const EXIT_URL="about:blank"; const API="";
+
+  // ---------- i18n ----------
+  const I18N={
+    es:{points:"PUNTOS",level:"Nivel",record:"Récord",play:"¡A jugar!",
+      hintP:"Toca la pantalla o aprieta las teclas.<br>Padres: mantén la esquina superior izquierda 2 s o escribe <b>papa</b>.",
+      viralHead:"Millones de niños ya están compartiendo con Mamá y Papá 💛",
+      kidsNow:"niños jugando ahora", tapsToday:"toques hoy",
+      parentPanel:"Panel de padres 🛡️",lang:"Idioma",theme:"Tema de fondo",sound:"Sonido",soundOn:"Activar sonidos",
+      recordsBtn:"🏆 Récords / Competencia",statsBtn:"🌍 Estadísticas mundiales",shareBtn:"📤 Compartir el juego",
+      exitPin:"PIN para salir",exit:"Salir del juego",keepPlaying:"Seguir jugando",wrongPin:"PIN incorrecto",
+      shareTitle:"📤 Comparte y hazlo viral",shareSub:"Etiqueta a tus amigos y comparte el momento de tu peque 🚀",
+      copyLink:"Copiar enlace",more:"Más…",copied:"¡Enlace copiado!",back:"Volver",
+      recordsTitle:"🏆 Récords globales",recordsSub:"Los mejores aporreadores del mundo",
+      wantHere:"¿Quieres aparecer aquí?",sendScore:"Enviar mi puntaje",savedRank:"¡Guardado! Estás en el puesto",
+      noRecords:"Aún no hay récords. ¡Sé el primero!",
+      statsTitle:"🌍 Smash en el mundo",statsSub:"toques totales · niños jugando ahora",shareFromStats:"📤 Compartir esta página",
+      brandSub:"Dedícale esos 10 minutos felices a tu peque mientras cierras esa llamada o tomas un break. Él se divierte y aprende… tú respiras 😌",
+      viralFoot:"¡Haz viral su récord en TikTok, Instagram, YouTube y Facebook! 🚀",
+      levelTxt:"¡NIVEL", igCopied:"¡Enlace copiado! Pégalo en tu historia o bio de Instagram 📸",
+      combos:["¡Bien!","¡Genial!","¡Increíble!","¡Espectacular!","¡EN LLAMAS!","¡IMPARABLE!","¡LEGENDARIO!"],
+      shareText:"¡Mira este juego para que los peques aporreen el teclado sin romper nada! 🚀"},
+    en:{points:"POINTS",level:"Level",record:"Best",play:"Let's play!",
+      hintP:"Tap the screen or smash the keys.<br>Parents: hold the top-left corner 2 s or type <b>papa</b>.",
+      viralHead:"Millions of kids are already sharing time with Mom and Dad 💛",
+      kidsNow:"kids playing now", tapsToday:"keys smashed today",
+      parentPanel:"Parent panel 🛡️",lang:"Language",theme:"Background theme",sound:"Sound",soundOn:"Enable sounds",
+      recordsBtn:"🏆 Records / Compete",statsBtn:"🌍 World stats",shareBtn:"📤 Share the game",
+      exitPin:"Exit PIN",exit:"Exit game",keepPlaying:"Keep playing",wrongPin:"Wrong PIN",
+      shareTitle:"📤 Share and go viral",shareSub:"Tag your friends and share your little one's moment 🚀",
+      copyLink:"Copy link",more:"More…",copied:"Link copied!",back:"Back",
+      recordsTitle:"🏆 Global records",recordsSub:"The best keyboard smashers in the world",
+      wantHere:"Want to be here?",sendScore:"Submit my score",savedRank:"Saved! You are ranked",
+      noRecords:"No records yet. Be the first!",
+      statsTitle:"🌍 Smash around the world",statsSub:"total taps · kids playing now",shareFromStats:"📤 Share this page",
+      brandSub:"Give your little one 10 happy minutes while you finish that call or take a break. They have fun and learn… you breathe 😌",
+      viralFoot:"Make their record go viral on TikTok, Instagram, YouTube and Facebook! 🚀",
+      levelTxt:"LEVEL", igCopied:"Link copied! Paste it in your Instagram story or bio 📸",
+      combos:["Nice!","Great!","Awesome!","Spectacular!","ON FIRE!","UNSTOPPABLE!","LEGENDARY!"],
+      shareText:"Check out this game so toddlers can smash the keyboard without breaking anything! 🚀"},
+    pt:{points:"PONTOS",level:"Nível",record:"Recorde",play:"Vamos jogar!",
+      hintP:"Toque na tela ou bata nas teclas.<br>Pais: segure o canto superior esquerdo 2 s ou digite <b>papa</b>.",
+      viralHead:"Milhões de crianças já compartilham tempo com Mamãe e Papai 💛",
+      kidsNow:"crianças jogando agora", tapsToday:"toques hoje",
+      parentPanel:"Painel dos pais 🛡️",lang:"Idioma",theme:"Tema de fundo",sound:"Som",soundOn:"Ativar sons",
+      recordsBtn:"🏆 Recordes / Competir",statsBtn:"🌍 Estatísticas mundiais",shareBtn:"📤 Compartilhar o jogo",
+      exitPin:"PIN para sair",exit:"Sair do jogo",keepPlaying:"Continuar jogando",wrongPin:"PIN incorreto",
+      shareTitle:"📤 Compartilhe e viralize",shareSub:"Marque seus amigos e compartilhe o momento do seu pequeno 🚀",
+      copyLink:"Copiar link",more:"Mais…",copied:"Link copiado!",back:"Voltar",
+      recordsTitle:"🏆 Recordes globais",recordsSub:"Os melhores do mundo no teclado",
+      wantHere:"Quer aparecer aqui?",sendScore:"Enviar minha pontuação",savedRank:"Salvo! Você está na posição",
+      noRecords:"Ainda não há recordes. Seja o primeiro!",
+      statsTitle:"🌍 Smash pelo mundo",statsSub:"toques totais · crianças jogando agora",shareFromStats:"📤 Compartilhar esta página",
+      brandSub:"Dê 10 minutinhos felizes ao seu pequeno enquanto você termina aquela ligação ou faz uma pausa. Ele se diverte e aprende… você respira 😌",
+      viralFoot:"Torne o recorde dele viral no TikTok, Instagram, YouTube e Facebook! 🚀",
+      levelTxt:"NÍVEL", igCopied:"Link copiado! Cole no seu story ou bio do Instagram 📸",
+      combos:["Bom!","Ótimo!","Incrível!","Espetacular!","PEGANDO FOGO!","IMPARÁVEL!","LENDÁRIO!"],
+      shareText:"Veja este jogo para os pequenos baterem no teclado sem quebrar nada! 🚀"},
+    fr:{points:"POINTS",level:"Niveau",record:"Record",play:"On joue !",
+      hintP:"Touchez l'écran ou tapez les touches.<br>Parents : maintenez le coin haut-gauche 2 s ou tapez <b>papa</b>.",
+      viralHead:"Des millions d'enfants partagent déjà du temps avec Maman et Papa 💛",
+      kidsNow:"enfants jouent maintenant", tapsToday:"touches aujourd'hui",
+      parentPanel:"Panneau parents 🛡️",lang:"Langue",theme:"Thème de fond",sound:"Son",soundOn:"Activer les sons",
+      recordsBtn:"🏆 Records / Compétition",statsBtn:"🌍 Stats mondiales",shareBtn:"📤 Partager le jeu",
+      exitPin:"PIN de sortie",exit:"Quitter le jeu",keepPlaying:"Continuer à jouer",wrongPin:"PIN incorrect",
+      shareTitle:"📤 Partage et deviens viral",shareSub:"Identifie tes amis et partage le moment de ton petit 🚀",
+      copyLink:"Copier le lien",more:"Plus…",copied:"Lien copié !",back:"Retour",
+      recordsTitle:"🏆 Records mondiaux",recordsSub:"Les meilleurs du clavier au monde",
+      wantHere:"Envie d'y être ?",sendScore:"Envoyer mon score",savedRank:"Enregistré ! Tu es classé",
+      noRecords:"Aucun record. Sois le premier !",
+      statsTitle:"🌍 Smash dans le monde",statsSub:"touches totales · enfants jouant maintenant",shareFromStats:"📤 Partager cette page",
+      brandSub:"Offre 10 minutes heureuses à ton petit pendant que tu finis cet appel ou fais une pause. Il s'amuse et apprend… toi tu respires 😌",
+      viralFoot:"Rends son record viral sur TikTok, Instagram, YouTube et Facebook ! 🚀",
+      levelTxt:"NIVEAU", igCopied:"Lien copié ! Colle-le dans ta story ou bio Instagram 📸",
+      combos:["Bien!","Super!","Incroyable!","Spectaculaire!","EN FEU!","IMPARABLE!","LÉGENDAIRE!"],
+      shareText:"Regarde ce jeu pour que les tout-petits tapent au clavier sans rien casser ! 🚀"}
+  };
+  const FLAGS={MX:"🇲🇽",US:"🇺🇸",ES:"🇪🇸",AR:"🇦🇷",CO:"🇨🇴",BR:"🇧🇷",CL:"🇨🇱",PE:"🇵🇪",FR:"🇫🇷",DE:"🇩🇪",GB:"🇬🇧",IT:"🇮🇹",CA:"🇨🇦",ZZ:"🌍"};
+  const CNAME={MX:"México",US:"USA",ES:"España",AR:"Argentina",CO:"Colombia",BR:"Brasil",CL:"Chile",PE:"Perú",FR:"Francia",DE:"Alemania",GB:"Reino Unido",IT:"Italia",CA:"Canadá"};
+
+  let lang = localStorage.getItem("smashLang") || (navigator.language||"es").slice(0,2);
+  if(!I18N[lang]) lang="en";
+  function t(k){return (I18N[lang]&&I18N[lang][k])||I18N.en[k]||k;}
+  function applyLang(){
+    document.documentElement.lang=lang;
+    document.querySelectorAll("[data-i]").forEach(el=>{
+      const k=el.getAttribute("data-i");
+      if(I18N[lang][k]!==undefined) el.innerHTML=I18N[lang][k];
+    });
+    localStorage.setItem("smashLang",lang);
+    updateHUD();refreshLive();
+  }
+
+  // ---------- temas / estado ----------
+  const THEMES={
+    space:{bg1:"#05060f",bg2:"#1a1146",ac:"#3fd9ff",set:["🚀","🪐","⭐","🌙","☄️","👾","🛸","🌟","💫","🌠"]},
+    ocean:{bg1:"#0b1d33",bg2:"#13335c",ac:"#5dffc1",set:["🐠","🐡","🐳","🐙","⭐","🫧","🦀","🌊","🐬","🦑"]},
+    candy:{bg1:"#3a0d3a",bg2:"#7a1f6e",ac:"#ff5d8f",set:["🍭","🍬","🧁","🍩","🍓","🍰","🌈","✨","🎀","🍒"]},
+    jungle:{bg1:"#0d2415",bg2:"#1f5230",ac:"#7dff6b",set:["🦁","🐵","🦜","🐸","🦋","🌺","🌿","🐢","🦒","🍃"]}
+  };
+  const LEVEL_HUES=["#1a1146","#14324a","#3a0d3a","#1f5230","#4a2c0d","#0d3a4a","#3a0d20","#2a1a4a"];
+  const POP_COLORS=["#ff5d8f","#ffd23f","#3fd9ff","#7dff6b","#ff8a3f","#c77dff","#ff3f6b","#5dffc1"];
+
+  let theme=localStorage.getItem("smashTheme")||"space";
+  let soundOn=localStorage.getItem("smashSound")!=="0";
+  let score=0,best=parseInt(localStorage.getItem("smashBest")||"0",10);
+  let realTaps=0;   // toques reales (para avanzar de nivel, sin multiplicador)
+  let level=1,levelStart=0,levelTarget=100,levelStep=50;
+  let hintHidden=false,parentBuf="";
+  let pendingTaps=0; // toques no reportados al server
+
+  const stage=document.getElementById("stage"),hint=document.getElementById("hint");
+  const scoreEl=document.getElementById("score"),lvlNum=document.getElementById("lvlNum");
+  const barFill=document.getElementById("barFill"),bestEl=document.getElementById("best");
+  const levelup=document.getElementById("levelup"),viral=document.getElementById("viral");
+
+  // ---------- fondo: estrellas + estela ----------
+  const cv=document.getElementById("bg"),ctx=cv.getContext("2d");
+  let W,H,stars=[],sparks=[],trail=[];
+  function resize(){W=cv.width=innerWidth;H=cv.height=innerHeight;buildStars();}
+  function buildStars(){stars=[];const n=Math.round((W*H)/6000);
+    for(let i=0;i<n;i++)stars.push({x:Math.random()*W,y:Math.random()*H,z:Math.random()*2+.4,r:Math.random()*1.6+.4,tw:Math.random()*6.28});}
+  function hex(h){const n=parseInt(h.slice(1),16);return[n>>16,(n>>8)&255,n&255];}
+  let currentBg2=THEMES[theme].bg2;
+  function drawBG(){
+    const g=ctx.createRadialGradient(W/2,H*.45,0,W/2,H*.45,Math.max(W,H)*.8);
+    g.addColorStop(0,currentBg2);g.addColorStop(1,THEMES[theme].bg1);
+    ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+    for(const s of stars){s.tw+=0.02*s.z;const a=0.4+0.6*Math.abs(Math.sin(s.tw));
+      s.x-=0.15*s.z;if(s.x<0){s.x=W;s.y=Math.random()*H;}
+      ctx.globalAlpha=a;ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(s.x,s.y,s.r,0,7);ctx.fill();}
+    ctx.globalAlpha=1;
+    // estela del mouse/touch
+    for(let i=trail.length-1;i>=0;i--){const p=trail[i];p.life-=0.04;
+      if(p.life<=0){trail.splice(i,1);continue;}
+      ctx.globalAlpha=p.life*0.9;ctx.fillStyle=p.c;
+      ctx.beginPath();ctx.arc(p.x,p.y,p.r*p.life,0,7);ctx.fill();}
+    // destellos de toque
+    for(let i=sparks.length-1;i>=0;i--){const p=sparks[i];p.life-=0.02;
+      if(p.life<=0){sparks.splice(i,1);continue;}
+      p.x+=p.vx;p.y+=p.vy;p.vy+=0.05;ctx.globalAlpha=p.life;ctx.fillStyle=p.c;
+      ctx.beginPath();ctx.arc(p.x,p.y,p.r*p.life,0,7);ctx.fill();}
+    ctx.globalAlpha=1;requestAnimationFrame(drawBG);
+  }
+  function emitSparks(x,y,c){for(let i=0;i<10;i++){const a=Math.random()*6.28,sp=Math.random()*3+1;
+    sparks.push({x,y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,r:Math.random()*4+2,life:1,c});}}
+  addEventListener("resize",resize);resize();requestAnimationFrame(drawBG);
+
+  // ---------- sonido ----------
+  let actx=null;function audio(){if(!actx)actx=new(window.AudioContext||window.webkitAudioContext)();return actx;}
+  function beep(f,d,ty){if(!soundOn)return;const a=audio();if(a.state==="suspended")a.resume();
+    const o=a.createOscillator(),g=a.createGain();o.type=ty||"sine";o.frequency.value=f;
+    o.connect(g);g.connect(a.destination);const ti=a.currentTime;
+    g.gain.setValueAtTime(0.0001,ti);g.gain.exponentialRampToValueAtTime(0.25,ti+0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001,ti+d);o.start(ti);o.stop(ti+d);}
+  const tapSound=()=>beep(300+Math.random()*500,0.12,"triangle");
+  const levelSound=()=>[523,659,784,1047].forEach((f,i)=>setTimeout(()=>beep(f,0.25,"square"),i*90));
+  const trailSound=()=>beep(900+Math.random()*400,0.05,"sine");
+
+  function applyTheme(name){theme=name;
+    document.documentElement.style.setProperty("--bg1",THEMES[name].bg1);
+    document.documentElement.style.setProperty("--bg2",THEMES[name].bg2);
+    document.documentElement.style.setProperty("--accent",THEMES[name].ac);
+    document.querySelector('meta[name=theme-color]').setAttribute("content",THEMES[name].bg1);
+    currentBg2=THEMES[name].bg2;localStorage.setItem("smashTheme",name);
+    document.querySelectorAll(".theme-btn").forEach(b=>b.classList.toggle("active",b.dataset.t===name));}
+  const rand=(a,b)=>a+Math.random()*(b-a);
+
+  // ---------- CADENCIA / COMBO (estilo Blitz) ----------
+  const comboEl=document.getElementById("combo");
+  const comboWord=comboEl.querySelector(".word"),comboMult=comboEl.querySelector(".mult");
+  const meter=document.getElementById("comboMeter"),meterFill=document.getElementById("comboMeterFill");
+  const COMBO_WINDOW=550;         // ms máx entre toques (más exigente)
+  const TIER_STEP=20;             // toques por nivel de cadencia (más difícil)
+  const MAX_MULT=6;               // multiplicador máximo de PUNTAJE (×6). Los mensajes siguen escalando.
+  let comboCount=0,lastTap=0,comboTier=0,comboTimer=null;
+
+  function comboColor(tier){return POP_COLORS[Math.min(tier,POP_COLORS.length-1)];}
+  function showCombo(tier){
+    const words=(I18N[lang].combos)||I18N.en.combos;
+    const w=words[Math.min(tier-1,words.length-1)];
+    const col=comboColor(tier);
+    comboWord.textContent=w;comboWord.style.color=col;
+    comboMult.textContent="×"+Math.min(tier+1,MAX_MULT)+"  🔥";comboMult.style.color=col;
+    comboEl.classList.remove("show");void comboEl.offsetWidth;comboEl.classList.add("show");
+    // sonido ascendente según el tier
+    const base=440*Math.pow(1.12,tier);
+    [0,90,180].forEach((d,i)=>setTimeout(()=>beep(base*Math.pow(1.25,i),0.18,"square"),d));
+  }
+  function decayCombo(){comboCount=0;comboTier=0;meter.classList.remove("on");meterFill.style.width="0";}
+  function registerCombo(){
+    const now=performance.now();
+    if(now-lastTap<COMBO_WINDOW){comboCount++;}else{comboCount=1;comboTier=0;}
+    lastTap=now;
+    meter.classList.add("on");
+    const into=comboCount%TIER_STEP;
+    meterFill.style.background=comboColor(comboTier);
+    meterFill.style.width=(into/TIER_STEP*100)+"%";
+    const newTier=Math.floor(comboCount/TIER_STEP);
+    if(newTier>comboTier && newTier>0){comboTier=newTier;showCombo(comboTier);}
+    clearTimeout(comboTimer);
+    comboTimer=setTimeout(decayCombo,COMBO_WINDOW);
+    return comboTier; // multiplicador extra
+  }
+
+  function addPoint(){
+    const tier=registerCombo();
+    const mult=Math.min(1+tier,MAX_MULT);  // ×1 .. ×6 tope
+    score+=mult;                            // PUNTAJE: premia cadencia, con tope ×6
+    realTaps+=1;                            // PROGRESO DE NIVEL: solo toques reales
+    pendingTaps+=1;                         // al servidor se reporta el toque real
+    if(score>best){best=score;localStorage.setItem("smashBest",best);}
+    updateHUD();
+    if(realTaps-levelStart>=levelTarget)levelUp();
+    if(!hintHidden){hintHidden=true;hint.style.opacity="0";viral.style.opacity="0";
+      setTimeout(()=>{hint.style.display="none";},500);}}
+
+  function burst(x,y){const T=THEMES[theme];const emoji=T.set[(Math.random()*T.set.length)|0];
+    const size=rand(70,150);const el=document.createElement("div");
+    el.className="pop";el.textContent=emoji;el.style.left=x+"px";el.style.top=y+"px";
+    el.style.fontSize=size+"px";el.style.setProperty("--r0",rand(-30,30)+"deg");el.style.setProperty("--r1",rand(-25,25)+"deg");
+    stage.appendChild(el);const col=POP_COLORS[(Math.random()*POP_COLORS.length)|0];
+    const rip=document.createElement("div");rip.className="ripple";rip.style.left=x+"px";rip.style.top=y+"px";
+    rip.style.width=rip.style.height=size+"px";rip.style.borderColor=col;stage.appendChild(rip);
+    setTimeout(()=>{el.remove();rip.remove();},1150);
+    emitSparks(x,y,col);tapSound();addPoint();}
+
+  function updateHUD(){scoreEl.innerHTML=score.toLocaleString(lang)+"<small>"+t("points")+"</small>";
+    lvlNum.textContent=t("level")+" "+level;bestEl.textContent=t("record")+": "+best.toLocaleString(lang);
+    barFill.style.width=Math.min(100,(realTaps-levelStart)/levelTarget*100)+"%";}
+
+  function levelUp(){level++;levelStart=realTaps;levelTarget+=levelStep;
+    currentBg2=LEVEL_HUES[(level-1)%LEVEL_HUES.length];
+    document.documentElement.style.setProperty("--bg2",currentBg2);
+    levelSound();celebrate();updateHUD();}
+  function celebrate(){levelup.querySelector(".txt").textContent="¡"+t("levelTxt")+" "+level+"! 🎉";
+    levelup.classList.remove("show");void levelup.offsetWidth;levelup.classList.add("show");
+    for(let i=0;i<60;i++){const c=document.createElement("div");c.className="confetti";
+      c.style.left=rand(0,innerWidth)+"px";c.style.top="-20px";
+      c.style.background=POP_COLORS[(Math.random()*POP_COLORS.length)|0];document.body.appendChild(c);
+      const dx=rand(-120,120),dy=rand(innerHeight*.6,innerHeight),rot=rand(0,720);
+      c.animate([{transform:"translate(0,0) rotate(0)",opacity:1},{transform:`translate(${dx}px,${dy}px) rotate(${rot}deg)`,opacity:0}],
+        {duration:rand(1400,2200),easing:"cubic-bezier(.2,.6,.3,1)"}).onfinish=()=>c.remove();}}
+
+  // ---------- entradas ----------
+  const pt=()=>[rand(80,innerWidth-80),rand(150,innerHeight-80)];
+  addEventListener("keydown",e=>{parentBuf=(parentBuf+e.key.toLowerCase()).slice(-4);
+    if(parentBuf==="papa"){openPanel();return;}
+    if(anyModalOpen())return;e.preventDefault();const[x,y]=pt();burst(x,y);},{passive:false});
+
+  // estela del mouse: cada movimiento deja partículas y, al acumular, suma puntos
+  let trailAcc=0,lastTrail=0;
+  function trailMove(x,y){const c=POP_COLORS[(Math.random()*POP_COLORS.length)|0];
+    trail.push({x,y,r:rand(6,14),life:1,c});if(trail.length>120)trail.shift();
+    trailAcc++;const now=performance.now();
+    if(trailAcc>=8 && now-lastTrail>120){trailAcc=0;lastTrail=now;trailSound();addPoint();}}
+  stage.addEventListener("mousemove",e=>{if(anyModalOpen())return;trailMove(e.clientX,e.clientY);});
+  stage.addEventListener("mousedown",e=>burst(e.clientX,e.clientY));
+  stage.addEventListener("touchmove",e=>{e.preventDefault();if(anyModalOpen())return;
+    for(const tt of e.changedTouches)trailMove(tt.clientX,tt.clientY);},{passive:false});
+  stage.addEventListener("touchstart",e=>{e.preventDefault();for(const tt of e.changedTouches)burst(tt.clientX,tt.clientY);},{passive:false});
+  addEventListener("contextmenu",e=>e.preventDefault());
+  addEventListener("gesturestart",e=>e.preventDefault());
+
+  // ---------- modales ----------
+  const panel=document.getElementById("panel"),compView=document.getElementById("compView"),
+    statsView=document.getElementById("statsView"),shareView=document.getElementById("shareView");
+  const anyModalOpen=()=>[panel,compView,statsView,shareView].some(m=>m.classList.contains("show")||m.style.display==="flex");
+
+  const hot=document.getElementById("parentHot");let holdTimer=null;
+  const startHold=()=>holdTimer=setTimeout(openPanel,2000);const cancelHold=()=>clearTimeout(holdTimer);
+  hot.addEventListener("mousedown",startHold);hot.addEventListener("touchstart",e=>{e.preventDefault();startHold();},{passive:false});
+  ["mouseup","mouseleave","touchend","touchcancel"].forEach(ev=>hot.addEventListener(ev,cancelHold));
+  function openPanel(){panel.classList.add("show");document.body.style.cursor="auto";clearPin();}
+  function closePanel(){panel.classList.remove("show");document.body.style.cursor="none";document.getElementById("err").textContent="";}
+
+  // temas
+  Object.keys(THEMES).forEach(name=>{const b=document.createElement("button");
+    b.className="theme-btn";b.dataset.t=name;
+    b.style.cssText="width:54px;height:54px;border-radius:14px;border:3px solid transparent;cursor:pointer;font-size:22px;";
+    b.style.background=THEMES[name].bg2;b.textContent=THEMES[name].set[0];b.onclick=()=>applyTheme(name);
+    document.getElementById("themeRow").appendChild(b);});
+
+  // idioma (panel + botón flotante)
+  const langSel=document.getElementById("langSel");
+  const LNAMES={es:"Español",en:"English",pt:"Português",fr:"Français"};
+  Object.keys(I18N).forEach(l=>{const o=document.createElement("option");o.value=l;o.textContent=LNAMES[l];langSel.appendChild(o);});
+  langSel.value=lang;langSel.onchange=e=>{lang=e.target.value;applyLang();};
+  document.getElementById("langBtn").onclick=()=>{const ks=Object.keys(I18N);lang=ks[(ks.indexOf(lang)+1)%ks.length];langSel.value=lang;applyLang();};
+
+  document.getElementById("soundChk").checked=soundOn;
+  document.getElementById("soundChk").onchange=e=>{soundOn=e.target.checked;localStorage.setItem("smashSound",soundOn?"1":"0");};
+
+  const pins=["p0","p1","p2","p3"].map(id=>document.getElementById(id));
+  pins.forEach((inp,i)=>{inp.oninput=()=>{inp.value=inp.value.replace(/\D/g,"");if(inp.value&&i<3)pins[i+1].focus();};
+    inp.onkeydown=e=>{if(e.key==="Backspace"&&!inp.value&&i>0)pins[i-1].focus();};});
+  const clearPin=()=>pins.forEach(p=>p.value="");const getPin=()=>pins.map(p=>p.value).join("");
+  document.getElementById("exitBtn").onclick=()=>{if(getPin()===PIN)location.href=EXIT_URL;
+    else{document.getElementById("err").textContent=t("wrongPin");clearPin();pins[0].focus();}};
+  document.getElementById("closeBtn").onclick=closePanel;
+
+  // ---------- COMPARTIR con enlaces directos ----------
+  function shareLinks(){const url=encodeURIComponent(location.href);const txt=encodeURIComponent(t("shareText")+" "+location.href);
+    return {wa:`https://wa.me/?text=${txt}`,tg:`https://t.me/share/url?url=${url}&text=${encodeURIComponent(t("shareText"))}`,
+      x:`https://twitter.com/intent/tweet?text=${txt}`,fb:`https://www.facebook.com/sharer/sharer.php?u=${url}`};}
+  function openShare(){shareView.style.display="flex";document.getElementById("shareMsg").textContent="";}
+  document.getElementById("shareBtn").onclick=()=>{closePanel();openShare();};
+  document.getElementById("shareClose").onclick=()=>shareView.style.display="none";
+  document.querySelectorAll("#shareView .sbtn").forEach(b=>{b.onclick=async()=>{
+    const net=b.dataset.net,L=shareLinks();
+    if(net==="ig"){try{await navigator.clipboard.writeText(location.href);document.getElementById("shareMsg").textContent=t("igCopied");}catch(e){document.getElementById("shareMsg").textContent=location.href;}
+      try{if(navigator.share)await navigator.share({title:"ToddlerSmash",text:t("shareText"),url:location.href});}catch(e){}return;}
+    if(net==="cp"){try{await navigator.clipboard.writeText(location.href);document.getElementById("shareMsg").textContent=t("copied");}catch(e){}return;}
+    if(net==="native"){try{if(navigator.share){await navigator.share({title:"ToddlerSmash",text:t("shareText"),url:location.href});}else{await navigator.clipboard.writeText(location.href);document.getElementById("shareMsg").textContent=t("copied");}}catch(e){}return;}
+    window.open(L[net],"_blank","noopener");};});
+
+  // ---------- RÉCORDS ----------
+  document.getElementById("compBtn").onclick=openComp;
+  document.getElementById("compClose").onclick=()=>compView.classList.remove("show");
+  async function openComp(){closePanel();compView.classList.add("show");
+    document.getElementById("curScore").textContent=score.toLocaleString(lang);
+    document.getElementById("playerName").value=localStorage.getItem("smashName")||"";
+    document.getElementById("submitMsg").textContent="";loadBoard();}
+  async function loadBoard(){const body=document.getElementById("lbBody");
+    try{const rows=await(await fetch(API+"/api/scores")).json();
+      if(!rows.length){body.innerHTML=`<p style='text-align:center;color:#8a97ab'>${t("noRecords")}</p>`;return;}
+      let h="<table><tr><th class=rank>#</th><th>Nombre</th><th>"+t("level")+"</th><th class=s>"+t("points")+"</th></tr>";
+      rows.forEach((x,i)=>h+=`<tr><td class=rank>${i+1}</td><td>${esc(x.name)}</td><td>${x.level}</td><td class=s>${x.score.toLocaleString(lang)}</td></tr>`);
+      body.innerHTML=h+"</table>";}catch(e){body.innerHTML="<p style='text-align:center;color:#ff4d4f'>Error</p>";}}
+  const esc=s=>String(s).replace(/[<>&]/g,c=>({"<":"&lt;",">":"&gt;","&":"&amp;"}[c]));
+  document.getElementById("submitScore").onclick=async()=>{
+    const name=document.getElementById("playerName").value.trim()||"Anon";localStorage.setItem("smashName",name);
+    const msg=document.getElementById("submitMsg");msg.textContent="…";
+    try{const d=await(await fetch(API+"/api/scores",{method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({name,score,level})})).json();
+      msg.textContent=d.ok?(t("savedRank")+" #"+d.rank):"Error";loadBoard();}catch(e){msg.textContent="Error";}};
+
+  // ---------- ESTADÍSTICAS ----------
+  document.getElementById("statsBtn").onclick=openStats;
+  document.getElementById("statsClose").onclick=()=>statsView.classList.remove("show");
+  document.getElementById("statsShare").onclick=()=>{statsView.classList.remove("show");openShare();};
+  async function openStats(){closePanel();statsView.classList.add("show");
+    const body=document.getElementById("statsBody");body.innerHTML="…";
+    try{const d=await(await fetch(API+"/api/stats")).json();
+      document.getElementById("statsSub").textContent=d.totalTaps.toLocaleString(lang)+" "+t("statsSub").split("·")[0]+"· "+d.kidsNow.toLocaleString(lang)+" "+t("kidsNow");
+      const max=Math.max(...d.countries.map(c=>c.taps),1);
+      body.innerHTML=d.countries.slice(0,12).map(c=>{
+        const flag=FLAGS[c.code]||"🌍",nm=CNAME[c.code]||c.code;
+        return `<div class="barRow"><span class="flag">${flag}</span><span class="nm">${nm}</span>
+          <span class="track"><span class="fill" style="width:${(c.taps/max*100).toFixed(1)}%"></span></span>
+          <span class="val">${c.taps.toLocaleString(lang)}</span></div>`;}).join("");
+    }catch(e){body.innerHTML="<p style='text-align:center;color:#ff4d4f'>Error</p>";}}
+
+  // ---------- CIFRAS EN VIVO + latido al servidor ----------
+  let sid=localStorage.getItem("smashSid")||Math.random().toString(36).slice(2);localStorage.setItem("smashSid",sid);
+  async function refreshLive(){try{const d=await(await fetch(API+"/api/live")).json();
+    document.getElementById("kidsNow").textContent="🟢 "+d.kidsNow.toLocaleString(lang)+" "+t("kidsNow");
+    document.getElementById("tapsToday").textContent=d.tapsToday.toLocaleString(lang)+" "+t("tapsToday");}catch(e){}}
+  async function ping(){const taps=pendingTaps;pendingTaps=0;
+    try{await fetch(API+"/api/ping",{method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({id:sid,taps})});}catch(e){pendingTaps+=taps;}}
+  setInterval(()=>{ping();refreshLive();},15000);
+  refreshLive();ping();
+
+  applyTheme(theme);applyLang();updateHUD();
+})();
+</script>
+</body>
+</html>
