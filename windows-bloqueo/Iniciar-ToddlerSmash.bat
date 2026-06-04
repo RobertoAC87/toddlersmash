@@ -10,7 +10,7 @@ REM  Si quieres probar sin publicar, puedes usar el archivo local:
 REM     set URL=file:///C:/ruta/a/index.html
 REM ============================================================
 
-set URL=https://CAMBIA-ESTO.up.railway.app
+set URL=https://toddlersmash.up.railway.app/
 
 REM --- 1. Inicia el bloqueo de teclado (requiere AutoHotkey v2 instalado) ---
 start "" "%~dp0ToddlerSmash-Bloqueo.ahk"

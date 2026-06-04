@@ -464,6 +464,18 @@
     return comboTier; // multiplicador extra
   }
 
+  // Pantalla completa al iniciar (como TinyFingers). Debe dispararse desde un gesto del usuario.
+  let fsTried=false;
+  function goFullscreen(){
+    if(fsTried)return; fsTried=true;
+    if(document.fullscreenElement)return;
+    const el=document.documentElement;
+    const req=el.requestFullscreen||el.webkitRequestFullscreen||el.msRequestFullscreen;
+    if(req){try{const r=req.call(el);if(r&&r.catch)r.catch(()=>{});}catch(e){}}
+  }
+  // si el usuario sale de pantalla completa, permitir reactivarla en el próximo toque
+  document.addEventListener("fullscreenchange",()=>{if(!document.fullscreenElement)fsTried=false;});
+
   function addPoint(){
     const tier=registerCombo();
     const mult=Math.min(1+tier,MAX_MULT);  // ×1 .. ×6 tope
@@ -474,6 +486,7 @@
     updateHUD();
     if(realTaps-levelStart>=levelTarget)levelUp();
     if(!hintHidden){hintHidden=true;hint.style.opacity="0";viral.style.opacity="0";
+      goFullscreen();
       setTimeout(()=>{hint.style.display="none";},500);}}
 
   function burst(x,y){const T=THEMES[theme];const emoji=T.set[(Math.random()*T.set.length)|0];
